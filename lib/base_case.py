@@ -1,6 +1,8 @@
 import json.decoder
 from datetime import datetime
 from requests import Response
+import allure
+from lib.my_requests import MyRequests
 
 class BaseCase:
     def get_cookie (self, response: Response, cookie_name):
@@ -34,3 +36,34 @@ class BaseCase:
             'lastName': 'learnqa',
             'email': email
         }
+
+    def create_user(self, register_data=None):
+        with allure.step("Регистрация пользователя"):
+            if register_data is None:
+                register_data = self.prepare_registration_data()
+            response = MyRequests.post("/user/", data=register_data)
+
+            assert response.status_code == 200, f"Unexpected status code on registration: {response.status_code}. Response text: {response.text}"
+            assert "id" in response.json(), f"Response JSON doesn`t have key 'id'. Response text: {response.text}"
+
+            return {
+                'email': register_data['email'],
+                'password': register_data['password'],
+                'user_id': response.json()['id']
+            }
+
+    def login(self, email, password):
+        with allure.step("Авторизация пользователя"):
+            login_data = {
+                'email': email,
+                'password': password
+            }
+            response = MyRequests.post("/user/login", data=login_data)
+
+            assert response.status_code == 200, f"Unexpected status code on login: {response.status_code}. Response text: {response.text}"
+
+            return {
+                'auth_sid': self.get_cookie(response, "auth_sid"),
+                'token': self.get_header(response, "x-csrf-token"),
+                'user_id': self.get_json_value(response, "user_id")
+            }

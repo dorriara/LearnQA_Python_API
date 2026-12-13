@@ -1,95 +1,56 @@
 from lib.base_case import BaseCase
 from lib.assertions import Assertions
 from lib.my_requests import MyRequests
-
+import allure
 
 class TestUserDelete(BaseCase):
+    @allure.title("Попытка удалить защищённого пользователя ID 2")
     def test_delete_user_id_2(self):
-        data = {
-            'email': 'vinkotov@example.com',
-            'password': '1234'
-        }
+        auth = self.login('vinkotov@example.com', '1234')
 
-        response1 = MyRequests.post("/user/login", data=data)
+        with allure.step("Отправка запроса на удаление"):
+            response = MyRequests.delete(
+                f"/user/{auth['user_id']}",
+                headers={"x-csrf-token": auth['token']},
+                cookies={"auth_sid": auth['auth_sid']}
+            )
 
-        auth_sid = self.get_cookie(response1, "auth_sid")
-        token = self.get_header(response1, "x-csrf-token")
+        with allure.step("Проверка статуса ответа"):
+            Assertions.assert_code_status(response, 400)
 
-        response2 = MyRequests.delete(
-            "/user/2",
-            headers={"x-csrf-token": token},
-            cookies={"auth_sid": auth_sid}
-        )
-
-        Assertions.assert_code_status(response2, 400)
-
+    @allure.title("Удаление только что созданного пользователя")
     def test_delete_just_created_user(self):
-        register_data = self.prepare_registration_data()
-        response1 = MyRequests.post("/user/", data=register_data)
+        user = self.create_user()
+        auth = self.login(user['email'], user['password'])
 
-        Assertions.assert_code_status(response1, 200)
-        Assertions.assert_json_has_key(response1, "id")
+        with allure.step("Отправка запроса на удаление"):
+            response = MyRequests.delete(
+                f"/user/{user['user_id']}",
+                headers={"x-csrf-token": auth['token']},
+                cookies={"auth_sid": auth['auth_sid']}
+            )
+            Assertions.assert_code_status(response, 200)
 
-        email = register_data['email']
-        password = register_data['password']
-        user_id = self.get_json_value(response1, "id")
+        with allure.step("Проверка, что пользователь удалён"):
+            response2 = MyRequests.get(
+                f"/user/{user['user_id']}",
+                headers={"x-csrf-token": auth['token']},
+                cookies={"auth_sid": auth['auth_sid']}
+            )
+            Assertions.assert_code_status(response2, 404)
 
-        login_data = {
-            'email': email,
-            'password': password
-        }
-        response2 = MyRequests.post("/user/login", data=login_data)
-
-        auth_sid = self.get_cookie(response2, "auth_sid")
-        token = self.get_header(response2, "x-csrf-token")
-
-        response3 = MyRequests.delete(
-            f"/user/{user_id}",
-            headers={"x-csrf-token": token},
-            cookies={"auth_sid": auth_sid}
-        )
-
-        Assertions.assert_code_status(response3, 200)
-
-        response4 = MyRequests.get(
-            f"/user/{user_id}",
-            headers={"x-csrf-token": token},
-            cookies={"auth_sid": auth_sid}
-        )
-
-        Assertions.assert_code_status(response4, 404)
-
+    @allure.title("Удаление пользователя под ключами другого пользователя")
     def test_delete_user_auth_as_other_user(self):
-        register_data1 = self.prepare_registration_data()
-        response1 = MyRequests.post("/user/", data=register_data1)
+        user_a = self.create_user()
+        auth = self.login(user_a['email'], user_a['password'])
+        user_b = self.create_user()
 
-        Assertions.assert_code_status(response1, 200)
-        Assertions.assert_json_has_key(response1, "id")
+        with allure.step("Отправка запроса на удаление пользователя Б под ключами пользователя А"):
+            response = MyRequests.delete(
+                f"/user/{user_b['user_id']}",
+                headers={"x-csrf-token": auth['token']},
+                cookies={"auth_sid": auth['auth_sid']}
+            )
 
-        email = register_data1['email']
-        password = register_data1['password']
-
-        login_data = {
-            'email': email,
-            'password': password
-        }
-        response2 = MyRequests.post("/user/login", data=login_data)
-
-        auth_sid = self.get_cookie(response2, "auth_sid")
-        token = self.get_header(response2, "x-csrf-token")
-
-        register_data2 = self.prepare_registration_data()
-        response3 = MyRequests.post("/user/", data=register_data2)
-
-        Assertions.assert_code_status(response3, 200)
-        Assertions.assert_json_has_key(response3, "id")
-
-        other_user_id = self.get_json_value(response3, "id")
-
-        response4 = MyRequests.delete(
-            f"/user/{other_user_id}",
-            headers={"x-csrf-token": token},
-            cookies={"auth_sid": auth_sid}
-        )
-
-        Assertions.assert_code_status(response4, 400)
+        with allure.step("Проверка статуса ответа"):
+            Assertions.assert_code_status(response, 400)
