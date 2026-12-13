@@ -1,0 +1,28 @@
+# PyCharm / JetBrains
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Тестовые артефакты и логи
+logs/
+test_results/
+
+# Git и Docker-файлы
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose*.yml
+docker-compose*.yaml
+compose*.yml
+compose*.yaml
+
+# Прочее
+.env
+*.md
